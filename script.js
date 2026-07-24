@@ -58,6 +58,8 @@ window.onload = () => {
                 window.location.reload();
             }
         });
+
+        checkTempSession();
     }
 
     // 全ての数値入力欄で、タップ時に自動で全選択する
@@ -194,6 +196,9 @@ function renderPresetChips() {
 
 // 食事記録を開始する
 function startSession() {
+    // 一時保存を削除
+    localStorage.removeItem('sushi_log_temp_session');
+
     const preset = presets[currentPresetIndex];
     document.getElementById('current-shop-name').innerText = escapeHTML(preset.name);
     document.getElementById('app-bar').style.borderBottom = `4px solid ${escapeHTML(preset.color)}`;
@@ -206,6 +211,7 @@ function startSession() {
     plateCounts = {}; 
     actionHistory = []; 
     currentTotalAmount = 0;
+    budget = Infinity;
     
     // お会計モーダルの入力をリセット
     document.getElementById('checkout-discount').value = '0';
@@ -266,6 +272,9 @@ function updateAll() {
     updateTexts(total); 
     updateStatsArea(total); 
     updateHistoryArea();
+
+    //更新されるたびに、一時保存に追加
+    saveTempSession();
 }
 
 // お皿タワーの描画
@@ -624,8 +633,11 @@ document.getElementById('back-to-title').onclick = () => {
     if (wakeLock !== null) {
         wakeLock.release().then(() => { wakeLock = null; });
     }
+
+    checkTempSession();
 };
 
+// 管理メニュー：保存
 // 管理メニュー：保存
 document.getElementById('save-button').onclick = () => {
     document.getElementById('close-action-menu').click();
@@ -633,7 +645,22 @@ document.getElementById('save-button').onclick = () => {
     if (currentTotalAmount > 0) {
         const now = new Date();
         const dateStr = `${now.getFullYear()}/${now.getMonth()+1}/${now.getDate()} ${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
-        totalHistory.unshift({ date: dateStr, shop: presets[currentPresetIndex].name, total: currentTotalAmount }); 
+        
+        // ★修正：復元用のデータ(plateCountsなど)を一緒に保存する
+        totalHistory.unshift({ 
+            date: dateStr, 
+            shop: presets[currentPresetIndex].name, 
+            total: currentTotalAmount,
+            presetIndex: currentPresetIndex,
+            plateCounts: JSON.parse(JSON.stringify(plateCounts)),
+            actionHistory: JSON.parse(JSON.stringify(actionHistory)),
+            budget: budget
+        }); 
+        
+        // ★追加：保存履歴を最新10件までに制限
+        if (totalHistory.length > 10) {
+            totalHistory = totalHistory.slice(0, 10);
+        }
         
         saveData(); 
         updateAll();
@@ -804,9 +831,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // 9. データ更新時のUIフロー制御
 // ==========================================
 
-// ==========================================
-// 強制確認用モーダル（「はい」のみ表示）
-// ==========================================
+// 強制確認用モーダル
 function showForceAlert(msg, onOk) {
     document.getElementById('custom-confirm-msg').innerText = msg;
     
@@ -814,7 +839,7 @@ function showForceAlert(msg, onOk) {
     const cancelBtn = document.getElementById('custom-confirm-cancel');
     const okBtn = document.getElementById('custom-confirm-ok');
     
-    // キャンセルボタンを非表示にし、OKボタンの文字を「はい」にする
+    // キャンセルボタンを非表示、OKボタンの文字を「はい」にする
     cancelBtn.style.display = 'none';
     okBtn.innerText = 'はい';
     
@@ -823,7 +848,7 @@ function showForceAlert(msg, onOk) {
     okBtn.onclick = () => { 
         modal.classList.add('hidden'); 
         
-        // 通常の showConfirm を使った時のために、ボタンの状態を元に戻しておく
+        // ボタンの状態を元に戻しておく
         cancelBtn.style.display = ''; 
         okBtn.innerText = 'OK'; 
         
@@ -831,11 +856,9 @@ function showForceAlert(msg, onOk) {
     };
 }
 
-// ==========================================
 // データ更新時のUIフロー制御
-// ==========================================
 function triggerUpdateFlow(newWorker) {
-    // 先ほど作った強制モーダルを使用する（文言も断定系に変更）
+    // 強制モーダルを使用
     showForceAlert("最新データが見つかりました。\n更新を実行します。", () => {
         
         // 画面を更新用ローディング画面に切り替え
@@ -853,25 +876,24 @@ function triggerUpdateFlow(newWorker) {
         progressBar.style.width = "0%";
         tapPrompt.classList.add('hidden');
 
-        // プログレスバーのアニメーション開始
+        // プログレスバーおわり
         setTimeout(() => {
             progressBar.style.width = "100%";
         }, 50);
 
-        // 完了処理（CSSのtransitionに合わせた1.2秒後に発火）
+        // データ更新おわり
         setTimeout(() => {
             updateText.innerText = "データ更新完了";
             tapPrompt.classList.remove('hidden');
-            triggerVibrate(50); // 完了時の振動
+            triggerVibrate(50);
 
-            // 画面タップまたはキー押下のイベント
+            // 画面タップしてもらうやつ
             const finishUpdate = () => {
                 // イベントリスナーのお掃除
                 document.removeEventListener('click', finishUpdate);
                 document.removeEventListener('keydown', finishUpdate);
                 
-                // 修正：直接リロードするのではなく、新しいSWに「待機をスキップせよ」と指示を出す。
-                // すると controllerchange イベントが発火し、確実に最新状態でリロードされる
+                // 新しいSWに「待機をスキップせよ」と指示を出す。
                 newWorker.postMessage({ type: 'SKIP_WAITING' });
             };
 
@@ -884,3 +906,131 @@ function triggerUpdateFlow(newWorker) {
         }, 1200); 
     });
 }
+
+// ==========================================
+// アップデート：セッションの一時保存と再開ロジック
+// ==========================================
+function saveTempSession() {
+    // 食べたお皿がない場合は一時保存を消去
+    if (Object.keys(plateCounts).length === 0) {
+        localStorage.removeItem('sushi_log_temp_session');
+        return;
+    }
+    const tempSession = {
+        presetIndex: currentPresetIndex,
+        plateCounts: plateCounts,
+        actionHistory: actionHistory,
+        budget: budget,
+        total: currentTotalAmount
+    };
+    localStorage.setItem('sushi_log_temp_session', JSON.stringify(tempSession));
+}
+
+function checkTempSession() {
+    const tempStr = localStorage.getItem('sushi_log_temp_session');
+    const resumeBtn = document.getElementById('resume-temp-btn');
+    if (tempStr) {
+        resumeBtn.classList.remove('hidden');
+        resumeBtn.onclick = () => {
+            try {
+                const sessionData = JSON.parse(tempStr);
+                triggerVibrate(30);
+                resumeSession(sessionData);
+            } catch (e) {
+                console.error("一時保存データの読み込みエラー", e);
+            }
+        };
+    } else {
+        resumeBtn.classList.add('hidden');
+    }
+}
+
+function resumeSession(sessionData) {
+    // データの復元
+    currentPresetIndex = sessionData.presetIndex;
+    plateCounts = sessionData.plateCounts || {};
+    actionHistory = sessionData.actionHistory || [];
+    
+    budget = (sessionData.budget === null || sessionData.budget === undefined) ? Infinity : sessionData.budget;
+    
+    // UIの準備
+    const preset = presets[currentPresetIndex];
+    document.getElementById('current-shop-name').innerText = escapeHTML(preset.name);
+    document.getElementById('app-bar').style.borderBottom = `4px solid ${escapeHTML(preset.color)}`;
+    document.documentElement.style.setProperty('--primary', escapeHTML(preset.color));
+    
+    currentSessionPrices = [...preset.prices];
+    updatePriceSelectAndChips();
+    
+    // 現在の合計金額再計算のための初期化
+    currentTotalAmount = Object.entries(plateCounts).reduce((acc, [price, count]) => acc + (price * count), 0);
+    document.getElementById('total-display').innerText = currentTotalAmount.toLocaleString(); // アニメ開始点合わせ
+
+    // お会計モーダルの入力をリセット
+    document.getElementById('checkout-discount').value = '0';
+    document.getElementById('checkout-split').value = '1';
+    document.getElementById('checkout-late-night').checked = false;
+    document.getElementById('checkout-tax').checked = false;
+
+    document.getElementById('title-screen').classList.add('hidden');
+    document.getElementById('main-screen').classList.remove('hidden');
+    
+    requestWakeLock();
+    addLog(`セッションを再開しました。`);
+    
+    // 全体更新
+    updateAll();
+}
+
+// ==========================================
+// アップデート：保存されたセッション一覧モーダルの制御
+// ==========================================
+document.getElementById('open-saved-sessions-btn').onclick = () => {
+    const listContainer = document.getElementById('saved-sessions-list');
+    listContainer.innerHTML = '';
+    
+    // 今回のアップデート以降に保存され、再開用データ(plateCounts)を持っているものだけを抽出
+    const resumableSessions = totalHistory.filter(item => item.plateCounts);
+    
+    if (resumableSessions.length === 0) {
+        listContainer.innerHTML = '<p class="text-center" style="color:var(--text-sub);">再開できるセッションはありません</p>';
+    } else {
+        resumableSessions.forEach((session, idx) => {
+            const div = document.createElement('div');
+            div.className = 'card';
+            div.style.marginBottom = '10px';
+            div.style.padding = '10px 15px';
+            div.style.display = 'flex';
+            div.style.justifyContent = 'space-between';
+            div.style.alignItems = 'center';
+            
+            div.innerHTML = `
+                <div style="font-size: 0.95rem;">
+                    <strong style="color: var(--primary);">${escapeHTML(session.shop)}</strong><br>
+                    <span style="font-size: 0.8rem; color: var(--text-sub);">${escapeHTML(session.date)}</span><br>
+                    <strong>${session.total.toLocaleString()} 円</strong>
+                </div>
+            `;
+            
+            const btn = document.createElement('button');
+            btn.className = 'btn-outline';
+            btn.style.padding = '6px 12px';
+            btn.style.width = 'auto';
+            btn.innerText = '再開';
+            btn.onclick = () => {
+                document.getElementById('saved-sessions-modal').classList.add('hidden');
+                triggerVibrate(30);
+                resumeSession(session);
+            };
+            
+            div.appendChild(btn);
+            listContainer.appendChild(div);
+        });
+    }
+    
+    document.getElementById('saved-sessions-modal').classList.remove('hidden');
+};
+
+document.getElementById('close-saved-sessions').onclick = () => {
+    document.getElementById('saved-sessions-modal').classList.add('hidden');
+};

@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍣</text></svg>">
     
     <!-- バージョン改変後修正忘れず -->
-    <title>Sushi Log v0.60</title>
+    <title>Sushi Log v0.61</title>
     
     <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -33,6 +33,12 @@
             <div id="preset-selector" class="preset-grid"></div>
             <!-- プリセット編集ボタン -->
             <button id="open-settings" class="btn-text">プリセットを編集</button>
+            <hr class="dashed-hr" style="width: 80%; margin: 25px 0 15px;">
+            <div id="resume-container" style="width: 80%; max-width: 400px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px;">
+                <!-- 一時保存がある場合のみ表示されるボタン -->
+                <button id="resume-temp-btn" class="btn-primary btn-block hidden" style="background-color: #4caf50; margin-top: 0;">前回の続きから再開</button>
+                <button id="open-saved-sessions-btn" class="btn-outline btn-block" style="margin-top: 0;">保存されたセッション</button>
+            </div>
         </div>
     </div>
 
@@ -310,10 +316,20 @@
             <p class="about-text">・また、本アプリは学内でのテスト運用が前提のため、一般の方への公開を想定しておりません。ご了承ください</p>
             <!-- バージョン改変後修正忘れず -->
             <p class="about-text">
-                v0.60の変更点：レイヤーの修正
+                v0.61の変更点：セッション保存機能の実装
             </p>
             <p class="about-author">製作者：I.H.</p>
             <button id="close-about" class="btn-primary btn-block mt-20">閉じる</button>
+        </div>
+    </div>
+
+    <!-- 保存されたセッション一覧モーダル -->
+    <div id="saved-sessions-modal" class="modal hidden">
+        <div class="modal-content">
+            <h3 class="mb-15">保存されたセッション</h3>
+            <p style="font-size: 0.8rem; color: var(--text-sub); margin-bottom: 10px;">最新の10件まで表示されます。</p>
+            <div id="saved-sessions-list" style="max-height: 50vh; overflow-y: auto; text-align: left;"></div>
+            <button id="close-saved-sessions" class="btn-primary btn-block mt-20">閉じる</button>
         </div>
     </div>
 </body>
