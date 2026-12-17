@@ -240,6 +240,19 @@ function showPrompt(msg, defaultValue, onOk) {
 // 4. 画面の遷移・描画処理
 // ==========================================
 
+function getPresetPricePreview(prices) {
+    const fullText = prices.map(price => `${price}円`).join(', ');
+    if (fullText.length <= 22) return fullText;
+
+    let preview = '';
+    for (const price of prices) {
+        const next = preview ? `${preview}, ${price}円` : `${price}円`;
+        if (next.length > 22) break;
+        preview = next;
+    }
+    return `${preview}～`;
+}
+
 // タイトル画面の「お店を選ぶボタン」を生成
 function renderPresetChips() {
     const container = document.getElementById('preset-selector');
@@ -250,7 +263,8 @@ function renderPresetChips() {
         btn.type = 'button';
         btn.className = 'preset-chip';
         btn.style.borderLeft = `5px solid ${escapeHTML(preset.color)}`;
-        btn.innerHTML = `<strong>${escapeHTML(preset.name)}</strong><br><small>${preset.prices.join('円, ')}円</small>`;
+        const priceText = getPresetPricePreview(preset.prices);
+        btn.innerHTML = `<strong>${escapeHTML(preset.name)}</strong><br><small>${escapeHTML(priceText)}</small>`;
         
         btn.onclick = () => { 
             currentPresetIndex = index; 

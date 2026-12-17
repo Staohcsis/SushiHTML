@@ -133,14 +133,27 @@ input, textarea, select {
 }
 
 .preset-chip { 
+    width: 100%;
+    height: 96px;
+    box-sizing: border-box;
     background: var(--card-bg); 
-    padding: 20px 15px; 
+    padding: 14px 15px;
     border-radius: 12px; 
     border: 1px solid var(--border); 
     cursor: pointer; 
     text-align: left; 
     color: var(--text);
     font-family: inherit;
+    overflow: hidden;
+}
+
+.preset-chip small {
+    display: -webkit-box;
+    min-height: 2.8em;
+    line-height: 1.4;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 /* メイン画面上部の固定ヘッダー */
