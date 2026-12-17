@@ -370,14 +370,11 @@ function updateAll() {
 
 // お皿タワーの描画
 function updateTower() {
-    let stack = towerContainer.querySelector('.tower-stack');
-    if (!stack) {
-        stack = document.createElement('div');
-        stack.className = 'tower-stack';
-        towerContainer.appendChild(stack);
-    }
-
-    const totalPlates = Object.values(plateCounts).reduce((a, b) => a + b, 0);
+    const plateEntries = Object.entries(plateCounts)
+        .map(([price, count]) => ({ price: Number(price), count: Number(count) }))
+        .filter(entry => Number.isInteger(entry.price) && entry.price > 0
+            && Number.isInteger(entry.count) && entry.count > 0);
+    const totalPlates = plateEntries.reduce((sum, entry) => sum + entry.count, 0);
     const plateHeight = 44;
     const plateStep = 8;
     const dividerGap = 12;
@@ -389,49 +386,42 @@ function updateTower() {
         + (completedDividerGaps * dividerGap)
         + plateHeight;
 
+    const stack = document.createElement('div');
+    stack.className = 'tower-stack';
     stack.style.height = `${Math.max(128, tallestPlateTop + topPadding)}px`;
 
-    let plateNodes = stack.querySelectorAll('.plate-visual');
-    while (plateNodes.length !== totalPlates) {
-        if (plateNodes.length > totalPlates) {
-            plateNodes[plateNodes.length - 1].remove();
-        } else {
+    let plateIndex = 0;
+    for (const entry of plateEntries) {
+        for (let countIndex = 0; countIndex < entry.count; countIndex++) {
             const plate = document.createElement('img');
             plate.src = 'image/dish.png';
             plate.alt = '';
             plate.draggable = false;
             plate.className = 'plate-visual';
+            const plateDividerGaps = Math.floor(plateIndex / 10);
+            plate.style.bottom = `${bottomPadding + (plateIndex * plateStep) + (plateDividerGaps * dividerGap)}px`;
+            plate.style.zIndex = String(plateIndex + 1);
+            plate.style.opacity = Math.min(1.0, 0.4 + (entry.price / 1000));
+
+            if (platesAddedInLastAction > 0 && plateIndex >= totalPlates - platesAddedInLastAction) {
+                plate.classList.add('drop-in');
+            }
             stack.appendChild(plate);
-        }
-        plateNodes = stack.querySelectorAll('.plate-visual');
-    }
-
-    plateNodes = stack.querySelectorAll('.plate-visual');
-    for (let plateIndex = 0; plateIndex < totalPlates; plateIndex++) {
-        const plate = plateNodes[plateIndex];
-        const completedDividerGaps = Math.floor(plateIndex / 10);
-        plate.style.bottom = `${bottomPadding + (plateIndex * plateStep) + (completedDividerGaps * dividerGap)}px`;
-        plate.style.zIndex = String(plateIndex + 1);
-
-        const priceForPlate = getPriceForPlateIndex(plateIndex);
-        plate.style.opacity = priceForPlate
-            ? Math.min(1.0, 0.4 + (priceForPlate / 1000))
-            : 1;
-
-        if (platesAddedInLastAction > 0 && plateIndex >= totalPlates - platesAddedInLastAction) {
-            plate.classList.add('drop-in');
+            plateIndex++;
         }
     }
 
     stack.querySelectorAll('.tower-marker').forEach(marker => marker.remove());
-    for (let plateIndex = 9; plateIndex < totalPlates; plateIndex += 10) {
+    for (let markerPlateIndex = 9; markerPlateIndex < totalPlates; markerPlateIndex += 10) {
         const marker = document.createElement('div');
         marker.className = 'tower-marker';
-        const completedDividerGaps = Math.floor(plateIndex / 10);
-        marker.style.bottom = `${bottomPadding + ((plateIndex + 1) * plateStep) + (completedDividerGaps * dividerGap) - (plateStep / 2) + (plateStep * 2)}px`;
-        marker.innerHTML = `<span>${plateIndex + 1}</span>`;
+        const completedDividerGaps = Math.floor(markerPlateIndex / 10);
+        marker.style.bottom = `${bottomPadding + ((markerPlateIndex + 1) * plateStep) + (completedDividerGaps * dividerGap) - (plateStep / 2) + (plateStep * 2)}px`;
+        marker.innerHTML = `<span>${markerPlateIndex + 1}</span>`;
         stack.appendChild(marker);
     }
+
+    towerContainer.replaceChildren(stack);
 
     setTimeout(() => {
         if (towerContainer.scrollHeight > towerContainer.clientHeight) {
@@ -440,7 +430,7 @@ function updateTower() {
             towerContainer.scrollTop = 0;
         }
     }, 50);
-    platesAddedInLastAction = 0; 
+    platesAddedInLastAction = 0;
 }
 
 function getPriceForPlateIndex(plateIndex) {
