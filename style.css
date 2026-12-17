@@ -82,6 +82,24 @@ input, textarea, select {
     width: 100%; 
 }
 
+.brand-title {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+}
+
+.brand-logo {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+}
+
+.brand-logo-small {
+    width: 36px;
+    height: 36px;
+}
+
 .title-actions { 
     position: absolute; 
     top: 16px; 
@@ -268,28 +286,39 @@ button:active {
 
 /* お皿が積み上がる領域の枠組み */
 #sushi-tower { 
-    display: flex; 
-    flex-direction: column; 
+    display: block;
     width: 80px; 
     height: 140px; 
     overflow-y: auto; 
     overflow-x: hidden; 
     border-bottom: 3px solid var(--border); 
-    padding-right: 15px; 
-    padding-bottom: 5px; 
+    padding-right: 15px;
+    padding-bottom: 12px;
     scroll-behavior: smooth; 
+}
+
+.tower-stack {
+    min-height: 128px;
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-start;
 }
 
 /* お皿1枚ごとの見た目 */
 .plate-visual { 
-    width: 50px; 
-    height: 12px; 
-    border-radius: 50% / 50%; 
-    margin-bottom: -5px;      
-    box-shadow: 0 2px 3px rgba(0,0,0,0.2), inset 0 -2px 3px rgba(0,0,0,0.1); 
-    border: 1px solid rgba(255,255,255,0.4); 
+    width: 68px;
+    height: 51px;
+    object-fit: contain;
+    margin-bottom: -44px;
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,0.18));
+    user-select: none;
+    pointer-events: none;
     flex-shrink: 0; 
     position: relative;
+}
+
+.plate-visual:only-child {
+    margin-bottom: 0;
 }
 
 /* 10枚ごとに横に出る破線と数字 */
@@ -301,6 +330,7 @@ button:active {
     position: relative; 
     flex-shrink: 0; 
     z-index: 10; 
+    transform: translateY(20px);
 }
 
 .tower-marker span { 
@@ -340,8 +370,36 @@ button:active {
     position: absolute; 
     font-weight: bold; 
     font-size: 1.2rem; 
-    pointer-events: none; 
+    pointer-events: none;
+    z-index: 1;
     color: var(--text); 
+}
+
+.chart-tooltip {
+    position: absolute;
+    left: 50%;
+    top: -48px;
+    z-index: 3;
+    max-width: 120px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #212121;
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: bold;
+    line-height: 1.2;
+    text-align: center;
+    white-space: nowrap;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%);
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.chart-tooltip.visible {
+    opacity: 1;
+    visibility: visible;
 }
 
 
@@ -735,6 +793,84 @@ button:active {
 
 .settings-item-row input[type="text"] {
     flex: 1;
+}
+
+.plate-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 42px;
+}
+
+.plate-summary-row + .plate-summary-row {
+    border-top: 1px dashed var(--border);
+}
+
+.plate-summary-remove {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 6px 8px;
+    border: 1px solid var(--danger);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--danger);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.preset-prices-editor {
+    margin-top: 10px;
+}
+
+.preset-price-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.preset-price-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 34px;
+    padding: 4px 4px 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: var(--card-bg);
+    font-size: 0.85rem;
+    font-weight: bold;
+}
+
+.preset-price-remove {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--danger);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.preset-price-add {
+    display: flex;
+    gap: 8px;
+}
+
+.preset-price-add input {
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.preset-price-add-button {
+    flex: 0 0 auto;
+    min-width: 64px;
 }
 
 button:focus-visible,

@@ -7,12 +7,12 @@
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f9fa">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121212">    
-    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍣</text></svg>">
+    <link rel="apple-touch-icon" href="image/Logo.png">
     
     <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
     <!-- バージョン改変後修正忘れず -->
-    <title>Sushi Log v0.62</title>
+    <title>Sushi Log v0.81</title>
     
     <script src="chart.umd.min.js"></script>
 
@@ -29,7 +29,7 @@
             <button id="title-help-button" class="btn-icon" type="button" aria-label="使い方ガイド">?</button>
         </div>
         <div class="hero">
-            <h1>🍣 Sushi Log</h1>
+            <h1 class="brand-title"><img src="image/Logo.png" alt="" class="brand-logo"><span>Sushi Log</span></h1>
             <p>お店を選んでスタート</p>
             <div id="preset-selector" class="preset-grid"></div>
             <!-- プリセット編集ボタン -->
@@ -93,6 +93,7 @@
                     <div class="chart-wrapper">
                         <canvas id="price-chart" role="img" aria-label="お皿の金額別内訳"></canvas>
                         <div id="chart-center-text" class="chart-center">0枚</div>
+                        <div id="chart-tooltip" class="chart-tooltip" role="tooltip" aria-hidden="true"></div>
                     </div>
                 </div>
             </section>
@@ -264,7 +265,7 @@
     <!-- 使い方ガイド -->
     <div id="help-modal" class="modal hidden">
         <div class="modal-content">
-            <h3>🍣 使い方ガイド</h3>
+            <h3 class="brand-title"><img src="image/Logo.png" alt="" class="brand-logo brand-logo-small"><span>使い方ガイド</span></h3>
             <div class="help-scroll-area">
                 <h4>1. お店を選ぶ</h4>
                 <p>最初の画面で、行くお店を選んでスタートします。「プリセットを編集」からお店の名前や金額を追加可能です。</p>
@@ -306,7 +307,7 @@
     <!-- このアプリについて -->
     <div id="about-modal" class="modal hidden">
         <div class="modal-content text-center">
-            <h3 class="mb-15">🍣 Sushi Log</h3>
+            <h3 class="mb-15 brand-title"><img src="image/Logo.png" alt="" class="brand-logo brand-logo-small"><span>Sushi Log</span></h3>
             <p class="about-text">
                 お寿司屋さんで食べた金額ごとのお皿の量を記録できるアプリです。<br>
                 アプリ起動後は完全オフラインで動作します。<br><br>
@@ -317,7 +318,7 @@
             <p class="about-text">・また、本アプリは学内でのテスト運用が前提のため、一般の方への公開を想定しておりません。ご了承ください</p>
             <!-- バージョン改変後修正忘れず -->
             <p class="about-text">
-                v0.62の変更点：オフライン対応、保存データの安全性、アクセシビリティを改善
+                v0.81の変更点：内訳構成のツールチップを中央表示から分離
             </p>
             <p class="about-author">製作者：I.H.</p>
             <button id="close-about" class="btn-primary btn-block mt-20">閉じる</button>

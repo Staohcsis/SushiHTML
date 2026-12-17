@@ -38,8 +38,23 @@ window.onload = () => {
     renderPresetChips();    
     initChart();            
 
+    const isLocalDevelopment =
+        location.hostname === 'localhost' ||
+        location.hostname === '127.0.0.1';
+
+    if (isLocalDevelopment && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(registrations => {
+            registrations.forEach(registration => registration.unregister());
+        });
+        if ('caches' in window) {
+            caches.keys().then(names => {
+                names.forEach(name => caches.delete(name));
+            });
+        }
+    }
+
     // PWA: Service Workerの登録と更新検知
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !isLocalDevelopment) {
         navigator.serviceWorker.register('./sw.js').then(reg => {
             reg.addEventListener('updatefound', () => {
                 const newWorker = reg.installing;
@@ -202,6 +217,8 @@ function showPrompt(msg, defaultValue, onOk) {
     document.getElementById('custom-prompt-msg').innerText = msg;
     const input = document.getElementById('custom-prompt-input');
     input.value = defaultValue;
+    input.min = '1';
+    input.step = '1';
     const modal = document.getElementById('custom-prompt-modal');
     modal.classList.remove('hidden');
     
@@ -331,14 +348,15 @@ function updateAll() {
 // お皿タワーの描画
 function updateTower() {
     towerContainer.innerHTML = ''; 
-    const color = presets[currentPresetIndex].color;
     let domPlates = [];
     
     Object.entries(plateCounts).forEach(([price, count]) => {
         for (let i = 0; i < count; i++) {
-            const p = document.createElement('div');
-            p.className = 'plate-visual'; 
-            p.style.backgroundColor = color;
+            const p = document.createElement('img');
+            p.src = 'image/dish.png';
+            p.alt = '';
+            p.draggable = false;
+            p.className = 'plate-visual';
             p.style.opacity = Math.min(1.0, 0.4 + (price / 1000));
             domPlates.push(p);
         }
@@ -351,27 +369,31 @@ function updateTower() {
         }
     }
     
-    const spacer = document.createElement('div');
-    spacer.style.marginTop = 'auto';
-    towerContainer.appendChild(spacer);
+    const stack = document.createElement('div');
+    stack.className = 'tower-stack';
 
-    // 下から順に配置
-    for (let i = domPlates.length - 1; i >= 0; i--) {
+    // 1枚目を下に置き、2枚目以降は上方向へ積む
+    for (let i = 0; i < domPlates.length; i++) {
         domPlates[i].style.zIndex = i + 1;
-        towerContainer.appendChild(domPlates[i]);
+        stack.appendChild(domPlates[i]);
         
         // 10枚ごとにマーカーを表示
         if ((i + 1) % 10 === 0) {
             const marker = document.createElement('div');
             marker.className = 'tower-marker'; 
             marker.innerHTML = `<span>${i + 1}</span>`;
-            towerContainer.appendChild(marker);
+            stack.appendChild(marker);
         }
     }
+    towerContainer.appendChild(stack);
 
-    if (platesAddedInLastAction > 0) {
-        setTimeout(() => towerContainer.scrollTo({ top: 0, behavior: 'smooth' }), 50);
-    }
+    setTimeout(() => {
+        if (towerContainer.scrollHeight > towerContainer.clientHeight) {
+            towerContainer.scrollTop = 0;
+        } else {
+            towerContainer.scrollTop = 0;
+        }
+    }, 50);
     platesAddedInLastAction = 0; 
 }
 
@@ -388,9 +410,31 @@ function initChart() {
             }] 
         },
         options: { 
-            plugins: { legend: { display: false } }, 
-            cutout: '75%', 
-            animation: { duration: 500 } 
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    enabled: false,
+                    external(context) {
+                        const tooltip = document.getElementById('chart-tooltip');
+                        if (!tooltip) return;
+
+                        if (context.tooltip.opacity === 0) {
+                            tooltip.classList.remove('visible');
+                            tooltip.setAttribute('aria-hidden', 'true');
+                            return;
+                        }
+
+                        const dataPoint = context.tooltip.dataPoints && context.tooltip.dataPoints[0];
+                        if (!dataPoint) return;
+
+                        tooltip.textContent = `${context.chart.data.labels[dataPoint.dataIndex]}: ${dataPoint.formattedValue}枚`;
+                        tooltip.classList.add('visible');
+                        tooltip.setAttribute('aria-hidden', 'false');
+                    }
+                }
+            },
+            cutout: '75%',
+            animation: { duration: 500 }
         }
     });
 }
@@ -409,13 +453,25 @@ function updateChart() {
 // 内訳と予算アラートの更新
 function updateTexts(total) {
     const summaryArea = document.getElementById('summary-area');
-    const undoBtnHtml = actionHistory.length > 0 
-        ? `` 
-        : '';
-        
-    summaryArea.innerHTML = undoBtnHtml + Object.entries(plateCounts)
-        .map(([price, count]) => `<div>${price}円 x ${count}枚 = ${(price * count).toLocaleString()}円</div>`)
-        .join('');
+    summaryArea.innerHTML = '';
+
+    Object.entries(plateCounts).forEach(([price, count]) => {
+        const row = document.createElement('div');
+        row.className = 'plate-summary-row';
+
+        const details = document.createElement('span');
+        details.textContent = `${price}円 x ${count}枚 = ${(Number(price) * count).toLocaleString()}円`;
+
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'plate-summary-remove';
+        removeButton.textContent = '枚数削除';
+        removeButton.setAttribute('aria-label', `${price}円のお皿を任意の枚数削除`);
+        removeButton.addEventListener('click', () => removeArbitraryPlateCount(Number(price), count));
+
+        row.append(details, removeButton);
+        summaryArea.appendChild(row);
+    });
     
     const budgetDisp = document.getElementById('budget-display');
     const guide = document.getElementById('budget-guide');
@@ -561,6 +617,24 @@ window.undoLastAction = function() {
     }
 };
 
+function removeArbitraryPlateCount(price, availableCount) {
+    showPrompt(
+        `${price}円のお皿を何枚削除しますか？（1〜${availableCount}枚）`,
+        "1",
+        val => {
+            const count = Number(val);
+            if (!Number.isInteger(count) || count < 1 || count > availableCount) {
+                showToast(`1〜${availableCount}枚の整数で入力してください`);
+                return;
+            }
+
+            removePlateWithAnimation(price, () => {
+                applyPlateChange(price, -count);
+            });
+        }
+    );
+}
+
 document.getElementById('undo-last-action').addEventListener('click', undoLastAction);
 
 // 金額のカウントアップアニメーション
@@ -653,9 +727,15 @@ document.getElementById('open-settings').onclick = () => {
             <div class="settings-item-row">
                 <label class="sr-only" for="preset-color-${index}">店舗カラー</label>
                 <input id="preset-color-${index}" type="color" value="${escapeHTML(preset.color)}">
-                <label class="sr-only" for="preset-prices-${index}">金額（カンマ区切り）</label>
-                <input id="preset-prices-${index}" type="text" value="${preset.prices.join(',')}" inputmode="numeric">
                 <button type="button" class="btn-danger-small preset-delete">削除</button>
+            </div>
+            <div class="preset-prices-editor">
+                <div class="preset-price-list" aria-label="登録済みの金額"></div>
+                <div class="preset-price-add">
+                    <label class="sr-only" for="preset-price-${index}">追加する金額</label>
+                    <input id="preset-price-${index}" type="number" min="10" max="100000" step="1" inputmode="numeric" placeholder="金額を追加">
+                    <button type="button" class="btn-outline preset-price-add-button">追加</button>
+                </div>
             </div>
         `;
         div.querySelector(`#preset-name-${index}`).addEventListener('change', event => {
@@ -665,16 +745,64 @@ document.getElementById('open-settings').onclick = () => {
         div.querySelector(`#preset-color-${index}`).addEventListener('change', event => {
             presets[index].color = event.target.value;
         });
-        div.querySelector(`#preset-prices-${index}`).addEventListener('change', event => {
-            const sanitized = sanitizePrices(event.target.value.split(',').map(value => value.trim()));
-            if (sanitized.length === 0) {
-                showToast("金額は正の整数でカンマ区切りにしてください");
-                event.target.value = presets[index].prices.join(',');
+        const priceList = div.querySelector('.preset-price-list');
+        const priceInput = div.querySelector(`#preset-price-${index}`);
+        const addPriceButton = div.querySelector('.preset-price-add-button');
+
+        const renderPresetPrices = () => {
+            priceList.innerHTML = '';
+            presets[index].prices.forEach((price, priceIndex) => {
+                const chip = document.createElement('span');
+                chip.className = 'preset-price-chip';
+
+                const label = document.createElement('span');
+                label.textContent = `${price}円`;
+
+                const removeButton = document.createElement('button');
+                removeButton.type = 'button';
+                removeButton.className = 'preset-price-remove';
+                removeButton.setAttribute('aria-label', `${price}円を削除`);
+                removeButton.textContent = '×';
+                removeButton.addEventListener('click', () => {
+                    if (presets[index].prices.length <= 1) {
+                        showToast("プリセットには1つ以上の金額が必要です");
+                        return;
+                    }
+                    presets[index].prices.splice(priceIndex, 1);
+                    renderPresetPrices();
+                });
+
+                chip.append(label, removeButton);
+                priceList.appendChild(chip);
+            });
+        };
+
+        const addPresetPrice = () => {
+            const price = Number(priceInput.value);
+            if (!Number.isInteger(price) || price < 10 || price > 100000) {
+                showToast("金額は10円以上100000円以下の整数で入力してください");
+                priceInput.focus();
                 return;
             }
-            presets[index].prices = sanitized;
-            event.target.value = sanitized.join(',');
+            if (presets[index].prices.includes(price)) {
+                showToast("同じ金額がすでに登録されています");
+                priceInput.select();
+                return;
+            }
+            presets[index].prices = sanitizePrices([...presets[index].prices, price]);
+            priceInput.value = '';
+            renderPresetPrices();
+            priceInput.focus();
+        };
+
+        addPriceButton.addEventListener('click', addPresetPrice);
+        priceInput.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                addPresetPrice();
+            }
         });
+        renderPresetPrices();
         div.querySelector('.preset-delete').addEventListener('click', () => {
             if (presets.length <= 1) {
                 showToast("最後のプリセットは削除できません");

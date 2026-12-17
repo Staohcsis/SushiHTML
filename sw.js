@@ -1,5 +1,5 @@
 // ★重要：アプリを更新した時は、vXXの部分を修正する。
-const CACHE_NAME = 'sushi-log-v62';
+const CACHE_NAME = 'sushi-log-v81';
 
 const urlsToCache = [
     './',
@@ -7,7 +7,9 @@ const urlsToCache = [
     './style.css',
     './script.js',
     './manifest.json',
-    './chart.umd.min.js'
+    './chart.umd.min.js',
+    './image/dish.png',
+    './image/Logo.png'
 ];
 
 // 1. インストール処理
@@ -45,11 +47,35 @@ self.addEventListener('message', (event) => {
 
 // 4. フェッチ処理（iOSの強力なキャッシュ対策）
 self.addEventListener('fetch', (event) => {
-    // 【キャッシュファースト戦略】
-    // SWが管理する最新バージョンのキャッシュを最優先で返し、無ければネットワークへ
+    if (event.request.method !== 'GET') return;
+
+    const requestUrl = new URL(event.request.url);
+    const isLocalDevelopment =
+        requestUrl.hostname === 'localhost' ||
+        requestUrl.hostname === '127.0.0.1';
+
+    if (isLocalDevelopment) {
+        event.respondWith(
+            fetch(event.request).catch(async () => {
+                const cached = await caches.match(event.request);
+                return cached || Response.error();
+            })
+        );
+        return;
+    }
+
     event.respondWith(
-        caches.match(event.request).then((response) => {
-            return response || fetch(event.request);
-        })
+        fetch(event.request)
+            .then(async response => {
+                if (response.ok) {
+                    const cache = await caches.open(CACHE_NAME);
+                    cache.put(event.request, response.clone());
+                }
+                return response;
+            })
+            .catch(async () => {
+                const cached = await caches.match(event.request);
+                return cached || Response.error();
+            })
     );
 });
