@@ -373,9 +373,14 @@ function updateTower() {
     const plateStep = 8;
     const dividerGap = 12;
     const bottomPadding = 0;
-    const totalDividerGaps = Math.floor((Math.max(0, totalPlates - 1)) / 12);
+    const topPadding = 12;
+    const completedDividerGaps = Math.floor(Math.max(0, totalPlates - 1) / 10);
+    const tallestPlateTop = bottomPadding
+        + ((Math.max(0, totalPlates - 1)) * plateStep)
+        + (completedDividerGaps * dividerGap)
+        + plateHeight;
 
-    stack.style.height = `${Math.max(128, bottomPadding + plateHeight + (Math.max(0, totalPlates - 2) * plateStep) + (totalDividerGaps * dividerGap))}px`;
+    stack.style.height = `${Math.max(128, tallestPlateTop + topPadding)}px`;
 
     let plateNodes = stack.querySelectorAll('.plate-visual');
     if (plateNodes.length > totalPlates) {
