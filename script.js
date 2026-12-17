@@ -361,8 +361,13 @@ function updateAll() {
 
 // お皿タワーの描画
 function updateTower() {
-    const stack = document.createElement('div');
-    stack.className = 'tower-stack';
+    let stack = towerContainer.querySelector('.tower-stack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.className = 'tower-stack';
+        towerContainer.appendChild(stack);
+    }
+
     const totalPlates = Object.values(plateCounts).reduce((a, b) => a + b, 0);
     const plateHeight = 44;
     const plateStep = 8;
@@ -372,12 +377,27 @@ function updateTower() {
 
     stack.style.height = `${Math.max(128, bottomPadding + plateHeight + (Math.max(0, totalPlates - 2) * plateStep) + (totalDividerGaps * dividerGap))}px`;
 
-    for (let plateIndex = 0; plateIndex < totalPlates; plateIndex++) {
+    let plateNodes = stack.querySelectorAll('.plate-visual');
+    if (plateNodes.length > totalPlates) {
+        for (let i = plateNodes.length - 1; i >= totalPlates; i--) {
+            plateNodes[i].remove();
+        }
+    }
+    plateNodes = stack.querySelectorAll('.plate-visual');
+
+    while (plateNodes.length < totalPlates) {
         const plate = document.createElement('img');
         plate.src = 'image/dish.png';
         plate.alt = '';
         plate.draggable = false;
         plate.className = 'plate-visual';
+        stack.appendChild(plate);
+        plateNodes = stack.querySelectorAll('.plate-visual');
+    }
+
+    plateNodes = stack.querySelectorAll('.plate-visual');
+    for (let plateIndex = 0; plateIndex < totalPlates; plateIndex++) {
+        const plate = plateNodes[plateIndex];
         const completedDividerGaps = Math.floor(plateIndex / 10);
         plate.style.bottom = `${bottomPadding + (plateIndex * plateStep) + (completedDividerGaps * dividerGap)}px`;
         plate.style.zIndex = String(plateIndex + 1);
@@ -390,18 +410,17 @@ function updateTower() {
         if (platesAddedInLastAction > 0 && plateIndex >= totalPlates - platesAddedInLastAction) {
             plate.classList.add('drop-in');
         }
-
-        stack.appendChild(plate);
-
-        if ((plateIndex + 1) % 10 === 0) {
-            const marker = document.createElement('div');
-            marker.className = 'tower-marker';
-                      marker.style.bottom = `${bottomPadding + ((plateIndex + 1) * plateStep) + (completedDividerGaps * dividerGap) - (plateStep / 2) + (plateStep * 2)}px`;
-            marker.innerHTML = `<span>${plateIndex + 1}</span>`;
-            stack.appendChild(marker);
-        }
     }
-    towerContainer.replaceChildren(stack);
+
+    stack.querySelectorAll('.tower-marker').forEach(marker => marker.remove());
+    for (let plateIndex = 9; plateIndex < totalPlates; plateIndex += 10) {
+        const marker = document.createElement('div');
+        marker.className = 'tower-marker';
+        const completedDividerGaps = Math.floor(plateIndex / 10);
+        marker.style.bottom = `${bottomPadding + ((plateIndex + 1) * plateStep) + (completedDividerGaps * dividerGap) - (plateStep / 2) + (plateStep * 2)}px`;
+        marker.innerHTML = `<span>${plateIndex + 1}</span>`;
+        stack.appendChild(marker);
+    }
 
     setTimeout(() => {
         if (towerContainer.scrollHeight > towerContainer.clientHeight) {
