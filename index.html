@@ -12,12 +12,13 @@
     <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
     <!-- バージョン改変後修正忘れず -->
-    <title>Sushi Log v1.03</title>
+    <title>Sushi Log v1.05</title>
     
     <script src="chart.umd.min.js"></script>
 
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
+    <script src="update-history.js" defer></script>
 </head>
 <body>
     <!-- タイトル画面 -->
@@ -25,6 +26,8 @@
         <div class="title-actions">
             <!-- このアプリについてボタン -->
             <button id="title-about-button" class="btn-icon" type="button" aria-label="このアプリについて">i</button>
+            <!-- 更新履歴ボタン -->
+            <button id="title-history-button" class="btn-icon" type="button" aria-label="過去の更新履歴">↟</button>
             <!-- 使い方ガイドボタン -->
             <button id="title-help-button" class="btn-icon" type="button" aria-label="使い方ガイド">?</button>
         </div>
@@ -39,6 +42,15 @@
                 <!-- 一時保存がある場合のみ表示されるボタン -->
                 <button id="resume-temp-btn" class="btn-primary btn-block hidden" style="background-color: #4caf50; margin-top: 0;">前回の続きから再開</button>
                 <button id="open-saved-sessions-btn" class="btn-outline btn-block" style="margin-top: 0;">保存されたセッション</button>
+            </div>
+        </div>
+
+        <!-- 過去の更新履歴 -->
+        <div id="update-history-modal" class="modal hidden">
+            <div class="modal-content about-modal-content text-center">
+                <h3 class="mb-15 brand-title"><img src="image/Logo.png" alt="" class="brand-logo brand-logo-small"><span>更新履歴</span></h3>
+                <div id="update-history-scroll-area" class="about-scroll-area update-history-scroll-area"></div>
+                <button id="close-update-history" class="btn-primary btn-block mt-20">閉じる</button>
             </div>
         </div>
     </div>
@@ -319,7 +331,7 @@
                 <p class="about-text">・また、本アプリは学内でのテスト運用が前提のため、一般の方への公開を想定しておりません。ご了承ください</p>
                 <!-- バージョン改変後修正忘れず -->
                 <p class="about-text">
-                    v1.03の変更点：内訳の枚数を正本としてタワーを再構築
+                    v1.05
                 </p>
                 <p class="about-author">製作者：I.H.</p>
             </div>

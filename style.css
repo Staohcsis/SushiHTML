@@ -776,6 +776,29 @@ button:active {
     flex: 0 0 auto;
 }
 
+.update-history-scroll-area {
+    text-align: left;
+}
+
+.update-history-entry {
+    padding: 10px 0;
+    border-bottom: 1px dashed var(--border);
+}
+
+.update-history-entry:last-child {
+    border-bottom: none;
+}
+
+.update-history-entry strong {
+    color: var(--primary);
+}
+
+.update-history-entry p {
+    margin: 4px 0 0;
+    color: var(--text-sub);
+    line-height: 1.5;
+}
+
 /* =========================================
     9. データ更新画面用スタイル
 ========================================= */
