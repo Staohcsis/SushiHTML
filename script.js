@@ -13,10 +13,10 @@ let platesAddedInLastAction = 0;  // お皿落下アニメーション用の追�
 
 // 初期から用意されているお店のデータ（プリセット）
 let presets = [
-    { id: "sushiro", name: "スシロー", color: "#d32f2f", prices: [120, 140, 180, 200, 260, 360] },
-    { id: "kura", name: "くら寿司", color: "#2e7d32", prices: [110, 120, 130, 150, 170, 190, 210, 240, 270, 280, 390] },
+    { id: "sushiro", name: "スシロー", color: "#d32f2f", prices: [120, 140, 150, 170, 180, 200, 260, 360] },
+    { id: "kura", name: "くら寿司", color: "#2e7d32", prices: [110, 115, 130, 140, 145, 150, 155, 160, 170, 190, 210, 230, 240, 250, 260, 280, 390] },
     { id: "hamazushi", name: "はま寿司", color: "#0277bd", prices: [110, 132, 176, 231, 319] },
-    { id: "uobei", name: "魚べい", color: "#7e7e7e", prices: [110, 132, 165, 198, 209, 242, 275, 297] }
+    { id: "uobei", name: "魚べい", color: "#7e7e7e", prices: [110, 132, 165, 198, 209, 242, 264, 275, 297] }
 ];
 let currentPresetIndex = 0;       // 現在選ばれているお店の番号
 let currentSessionPrices = [];    // 現在のお店で有効な金額リスト
@@ -347,45 +347,53 @@ function updateAll() {
 
 // お皿タワーの描画
 function updateTower() {
-    towerContainer.innerHTML = ''; 
-    let domPlates = [];
-    
-    Object.entries(plateCounts).forEach(([price, count]) => {
-        for (let i = 0; i < count; i++) {
-            const p = document.createElement('img');
-            p.src = 'image/dish.png';
-            p.alt = '';
-            p.draggable = false;
-            p.className = 'plate-visual';
-            p.style.opacity = Math.min(1.0, 0.4 + (price / 1000));
-            domPlates.push(p);
-        }
-    });
+    let stack = towerContainer.querySelector('.tower-stack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.className = 'tower-stack';
+        towerContainer.appendChild(stack);
+    }
 
-    // 直近で追加されたお皿に落下アニメーションを付与
-    if (platesAddedInLastAction > 0 && domPlates.length >= platesAddedInLastAction) {
-        for (let i = domPlates.length - platesAddedInLastAction; i < domPlates.length; i++) {
-            domPlates[i].classList.add('drop-in');
+    const totalPlates = Object.values(plateCounts).reduce((a, b) => a + b, 0);
+    const plateNodes = stack.querySelectorAll('.plate-visual');
+
+    if (plateNodes.length > totalPlates) {
+        for (let i = plateNodes.length - 1; i >= totalPlates; i--) {
+            plateNodes[i].remove();
         }
     }
-    
-    const stack = document.createElement('div');
-    stack.className = 'tower-stack';
 
-    // 1枚目を下に置き、2枚目以降は上方向へ積む
-    for (let i = 0; i < domPlates.length; i++) {
-        domPlates[i].style.zIndex = i + 1;
-        stack.appendChild(domPlates[i]);
-        
-        // 10枚ごとにマーカーを表示
-        if ((i + 1) % 10 === 0) {
-            const marker = document.createElement('div');
-            marker.className = 'tower-marker'; 
-            marker.innerHTML = `<span>${i + 1}</span>`;
-            stack.appendChild(marker);
+    while (stack.querySelectorAll('.plate-visual').length < totalPlates) {
+        const plateIndex = stack.querySelectorAll('.plate-visual').length;
+        const plate = document.createElement('img');
+        plate.src = 'image/dish.png';
+        plate.alt = '';
+        plate.draggable = false;
+        plate.className = 'plate-visual';
+        plate.style.zIndex = plateIndex + 1;
+
+        const priceForPlate = getPriceForPlateIndex(plateIndex);
+        plate.style.opacity = priceForPlate
+            ? Math.min(1.0, 0.4 + (priceForPlate / 1000))
+            : 1;
+
+        if (platesAddedInLastAction > 0 && plateIndex >= totalPlates - platesAddedInLastAction) {
+            plate.classList.add('drop-in');
+        }
+
+        stack.appendChild(plate);
+    }
+
+    stack.querySelectorAll('.tower-marker').forEach(marker => marker.remove());
+    for (let i = 10; i <= totalPlates; i += 10) {
+        const marker = document.createElement('div');
+        marker.className = 'tower-marker';
+        marker.innerHTML = `<span>${i}</span>`;
+        const referencePlate = stack.querySelectorAll('.plate-visual')[i - 1];
+        if (referencePlate) {
+            referencePlate.insertAdjacentElement('afterend', marker);
         }
     }
-    towerContainer.appendChild(stack);
 
     setTimeout(() => {
         if (towerContainer.scrollHeight > towerContainer.clientHeight) {
@@ -395,6 +403,17 @@ function updateTower() {
         }
     }, 50);
     platesAddedInLastAction = 0; 
+}
+
+function getPriceForPlateIndex(plateIndex) {
+    let index = 0;
+    for (const [price, count] of Object.entries(plateCounts)) {
+        if (plateIndex < index + count) {
+            return Number(price);
+        }
+        index += count;
+    }
+    return null;
 }
 
 // 円グラフの初期化
@@ -561,7 +580,8 @@ function addLog(message) {
 
 // お皿の削除アニメーション
 function removePlateWithAnimation(price, callback) {
-    const visualPlates = document.getElementById('sushi-tower').children;
+    const towerStack = document.querySelector('#sushi-tower .tower-stack');
+    const visualPlates = towerStack ? towerStack.querySelectorAll('.plate-visual') : [];
     let target = null;
     
     for (let i = 0; i < visualPlates.length; i++) {
