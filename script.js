@@ -343,6 +343,15 @@ function updatePriceSelectAndChips() {
 
 // すべての表示を最新状態に更新する
 function updateAll() {
+    for (const [price, count] of Object.entries(plateCounts)) {
+        const normalizedCount = Number(count);
+        if (!Number.isInteger(normalizedCount) || normalizedCount <= 0) {
+            delete plateCounts[price];
+        } else {
+            plateCounts[price] = normalizedCount;
+        }
+    }
+
     const total = Object.entries(plateCounts).reduce((acc, [price, count]) => acc + (price * count), 0);
     
     // 合計金額のアニメーション
@@ -383,20 +392,17 @@ function updateTower() {
     stack.style.height = `${Math.max(128, tallestPlateTop + topPadding)}px`;
 
     let plateNodes = stack.querySelectorAll('.plate-visual');
-    if (plateNodes.length > totalPlates) {
-        for (let i = plateNodes.length - 1; i >= totalPlates; i--) {
-            plateNodes[i].remove();
+    while (plateNodes.length !== totalPlates) {
+        if (plateNodes.length > totalPlates) {
+            plateNodes[plateNodes.length - 1].remove();
+        } else {
+            const plate = document.createElement('img');
+            plate.src = 'image/dish.png';
+            plate.alt = '';
+            plate.draggable = false;
+            plate.className = 'plate-visual';
+            stack.appendChild(plate);
         }
-    }
-    plateNodes = stack.querySelectorAll('.plate-visual');
-
-    while (plateNodes.length < totalPlates) {
-        const plate = document.createElement('img');
-        plate.src = 'image/dish.png';
-        plate.alt = '';
-        plate.draggable = false;
-        plate.className = 'plate-visual';
-        stack.appendChild(plate);
         plateNodes = stack.querySelectorAll('.plate-visual');
     }
 
