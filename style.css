@@ -759,6 +759,28 @@ button:active {
     font-weight: bold; 
 }
 
+.about-modal-content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.about-modal-content > .brand-title {
+    flex: 0 0 auto;
+    margin-top: 0;
+}
+
+.about-scroll-area {
+    max-height: 50vh;
+    overflow-y: auto;
+    text-align: left;
+    padding: 10px 0;
+}
+
+.about-modal-content > #close-about {
+    flex: 0 0 auto;
+}
+
 /* =========================================
     9. データ更新画面用スタイル
 ========================================= */

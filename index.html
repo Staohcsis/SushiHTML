@@ -12,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
 
     <!-- バージョン改変後修正忘れず -->
-    <title>Sushi Log v0.91</title>
+    <title>Sushi Log v0.92</title>
     
     <script src="chart.umd.min.js"></script>
 
@@ -306,21 +306,23 @@
 
     <!-- このアプリについて -->
     <div id="about-modal" class="modal hidden">
-        <div class="modal-content text-center">
+        <div class="modal-content about-modal-content text-center">
             <h3 class="mb-15 brand-title"><img src="image/Logo.png" alt="" class="brand-logo brand-logo-small"><span>Sushi Log</span></h3>
-            <p class="about-text">
-                お寿司屋さんで食べた金額ごとのお皿の量を記録できるアプリです。<br>
-                アプリ起動後は完全オフラインで動作します。<br><br>
-                スマホの共有メニューから「ホーム画面に追加」を行うことで、専用アプリのように快適にご利用いただけます。
-            </p>
-            <h4 class="about-text">注意</h4>
-            <p class="about-text">・このアプリは試験運用のため、アプリのバグによる現実での影響や被害は保証致しかねます。</p>
-            <p class="about-text">・また、本アプリは学内でのテスト運用が前提のため、一般の方への公開を想定しておりません。ご了承ください</p>
-            <!-- バージョン改変後修正忘れず -->
-            <p class="about-text">
-                v0.91の変更点：プリセットボタンのサイズと金額表示を統一
-            </p>
-            <p class="about-author">製作者：I.H.</p>
+            <div class="about-scroll-area">
+                <p class="about-text">
+                    お寿司屋さんで食べた金額ごとのお皿の量を記録できるアプリです。<br>
+                    アプリ起動後は完全オフラインで動作します。<br><br>
+                    スマホの共有メニューから「ホーム画面に追加」を行うことで、専用アプリのように快適にご利用いただけます。
+                </p>
+                <h4 class="about-text">注意</h4>
+                <p class="about-text">・このアプリは試験運用のため、アプリのバグによる現実での影響や被害は保証致しかねます。</p>
+                <p class="about-text">・また、本アプリは学内でのテスト運用が前提のため、一般の方への公開を想定しておりません。ご了承ください</p>
+                <!-- バージョン改変後修正忘れず -->
+                <p class="about-text">
+                    v0.92の変更点：このアプリについてのスクロール構造を統一
+                </p>
+                <p class="about-author">製作者：I.H.</p>
+            </div>
             <button id="close-about" class="btn-primary btn-block mt-20">閉じる</button>
         </div>
     </div>
