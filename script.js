@@ -13,13 +13,14 @@ let platesAddedInLastAction = 0;  // お皿落下アニメーション用の追�
 
 // 初期から用意されているお店のデータ（プリセット）
 let presets = [
-    { name: "スシロー", color: "#d32f2f", prices: [120, 140, 180, 200, 260, 360] },
-    { name: "くら寿司", color: "#2e7d32", prices: [110, 120, 130, 150, 170, 190, 210, 240, 270, 280, 390] },
-    { name: "はま寿司", color: "#0277bd", prices: [110, 132, 176, 231, 319] },
-    { name: "魚べい", color: "#7e7e7e", prices: [110, 132, 165, 198, 209, 242, 275, 297] }
+    { id: "sushiro", name: "スシロー", color: "#d32f2f", prices: [120, 140, 180, 200, 260, 360] },
+    { id: "kura", name: "くら寿司", color: "#2e7d32", prices: [110, 120, 130, 150, 170, 190, 210, 240, 270, 280, 390] },
+    { id: "hamazushi", name: "はま寿司", color: "#0277bd", prices: [110, 132, 176, 231, 319] },
+    { id: "uobei", name: "魚べい", color: "#7e7e7e", prices: [110, 132, 165, 198, 209, 242, 275, 297] }
 ];
 let currentPresetIndex = 0;       // 現在選ばれているお店の番号
 let currentSessionPrices = [];    // 現在のお店で有効な金額リスト
+let animationFrameId = null;
 
 // DOM要素のキャッシュ
 const priceSelect = document.getElementById('price-select');
@@ -68,6 +69,19 @@ window.onload = () => {
             this.select();
         });
     });
+
+    document.querySelectorAll('.modal').forEach(modal => {
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        const openModal = [...document.querySelectorAll('.modal:not(.hidden)')].pop();
+        if (!openModal) return;
+        const closeButton = openModal.querySelector('[id^="close-"], #custom-confirm-cancel, #custom-prompt-cancel');
+        if (closeButton && closeButton.offsetParent !== null) closeButton.click();
+    });
 };
 
 // XSS対策（特殊文字のエスケープ）
@@ -86,21 +100,55 @@ function triggerVibrate(ms) {
 
 // ローカルストレージからデータを読み込む
 function loadData() {
-    const saved = localStorage.getItem('sushi_log_app_data'); 
-    if (saved) {
-        try {
+    try {
+        const saved = localStorage.getItem('sushi_log_app_data');
+        if (saved) {
             const data = JSON.parse(saved);
             presets = data.presets || presets;
-            totalHistory = data.totalHistory || [];
-        } catch (e) { 
-            console.error("データの読み込みに失敗:", e); 
+            totalHistory = Array.isArray(data.totalHistory) ? data.totalHistory : [];
+            presets.forEach((preset, index) => {
+                if (!preset.id) preset.id = `custom-${index}-${Date.now()}`;
+                preset.name = typeof preset.name === 'string' ? preset.name.trim() : '名称未設定';
+                preset.color = /^#[0-9a-f]{6}$/i.test(preset.color) ? preset.color : '#666666';
+                preset.prices = sanitizePrices(preset.prices);
+            });
+            if (presets.length === 0) {
+                presets = [
+                    { id: "custom-default", name: "新しいお店", color: "#666666", prices: [100, 200] }
+                ];
+            }
         }
+    } catch (e) {
+        console.error("データの読み込みに失敗:", e);
+        showToast("保存データを読み込めなかったため初期設定を使用します");
     }
 }
 
 // ローカルストレージにデータを保存する
-function saveData() { 
-    localStorage.setItem('sushi_log_app_data', JSON.stringify({ presets, totalHistory })); 
+function saveData() {
+    try {
+        localStorage.setItem('sushi_log_app_data', JSON.stringify({ presets, totalHistory }));
+        return true;
+    } catch (e) {
+        console.error("データの保存に失敗:", e);
+        showToast("保存容量不足またはブラウザ設定により保存できません");
+        return false;
+    }
+}
+
+function sanitizePrices(prices) {
+    if (!Array.isArray(prices)) return [];
+    return [...new Set(prices
+        .map(value => Number(value))
+        .filter(value => Number.isInteger(value) && value > 0 && value <= 100000))]
+        .sort((a, b) => a - b);
+}
+
+function findPresetIndex(presetId, fallbackIndex) {
+    const indexById = presets.findIndex(preset => preset.id === presetId);
+    return indexById >= 0 ? indexById : (
+        Number.isInteger(fallbackIndex) && presets[fallbackIndex] ? fallbackIndex : 0
+    );
 }
 
 // 画面の自動消灯をブロックする
@@ -137,6 +185,7 @@ function showConfirm(msg, onOk) {
     document.getElementById('custom-confirm-msg').innerText = msg;
     const modal = document.getElementById('custom-confirm-modal');
     modal.classList.remove('hidden');
+    document.getElementById('custom-confirm-ok').focus();
     
     document.getElementById('custom-confirm-cancel').onclick = () => {
         modal.classList.add('hidden');
@@ -180,7 +229,8 @@ function renderPresetChips() {
     container.innerHTML = '';
     
     presets.forEach((preset, index) => {
-        const btn = document.createElement('div');
+        const btn = document.createElement('button');
+        btn.type = 'button';
         btn.className = 'preset-chip';
         btn.style.borderLeft = `5px solid ${escapeHTML(preset.color)}`;
         btn.innerHTML = `<strong>${escapeHTML(preset.name)}</strong><br><small>${preset.prices.join('円, ')}円</small>`;
@@ -211,6 +261,7 @@ function startSession() {
     plateCounts = {}; 
     actionHistory = []; 
     currentTotalAmount = 0;
+    budget = Infinity;
     budget = Infinity;
     
     // お会計モーダルの入力をリセット
@@ -510,8 +561,13 @@ window.undoLastAction = function() {
     }
 };
 
+document.getElementById('undo-last-action').addEventListener('click', undoLastAction);
+
 // 金額のカウントアップアニメーション
 function animateValue(obj, start, end, duration) {
+    if (animationFrameId !== null) {
+        window.cancelAnimationFrame(animationFrameId);
+    }
     let startTimestamp = null;
     const step = (timestamp) => {
         if (!startTimestamp) startTimestamp = timestamp;
@@ -520,10 +576,13 @@ function animateValue(obj, start, end, duration) {
         obj.innerHTML = Math.floor(start + easeOutQuart * (end - start)).toLocaleString();
         
         if (progress < 1) {
-            window.requestAnimationFrame(step);
+            animationFrameId = window.requestAnimationFrame(step);
+        } else {
+            obj.innerHTML = end.toLocaleString();
+            animationFrameId = null;
         }
     };
-    window.requestAnimationFrame(step);
+    animationFrameId = window.requestAnimationFrame(step);
 }
 
 // 新規金額の追加ボタン
@@ -531,7 +590,7 @@ document.getElementById('add-custom-price-btn').onclick = () => {
     const inputField = document.getElementById('custom-price-input');
     const newPrice = parseInt(inputField.value);
     
-    if (!newPrice || newPrice <= 0) { 
+    if (!Number.isInteger(newPrice) || newPrice <= 0 || newPrice > 100000) {
         showToast("正しい金額を入力してください"); 
         return; 
     }
@@ -589,22 +648,55 @@ document.getElementById('open-settings').onclick = () => {
         const div = document.createElement('div');
         div.className = 'settings-item card';
         div.innerHTML = `
-            <input type="text" value="${escapeHTML(preset.name)}" onchange="presets[${index}].name=this.value">
-            <div style="display:flex; gap:8px; margin-top:8px;">
-                <input type="color" value="${escapeHTML(preset.color)}" onchange="presets[${index}].color=this.value">
-                <input type="text" value="${preset.prices.join(',')}" onchange="presets[${index}].prices=this.value.split(',').map(Number)">
-                <button class="btn-danger-small" onclick="presets.splice(${index},1); document.getElementById('open-settings').click();">削除</button>
+            <label class="sr-only" for="preset-name-${index}">店舗名</label>
+            <input id="preset-name-${index}" type="text" value="${escapeHTML(preset.name)}" maxlength="30">
+            <div class="settings-item-row">
+                <label class="sr-only" for="preset-color-${index}">店舗カラー</label>
+                <input id="preset-color-${index}" type="color" value="${escapeHTML(preset.color)}">
+                <label class="sr-only" for="preset-prices-${index}">金額（カンマ区切り）</label>
+                <input id="preset-prices-${index}" type="text" value="${preset.prices.join(',')}" inputmode="numeric">
+                <button type="button" class="btn-danger-small preset-delete">削除</button>
             </div>
         `;
+        div.querySelector(`#preset-name-${index}`).addEventListener('change', event => {
+            presets[index].name = event.target.value.trim().slice(0, 30) || '名称未設定';
+            event.target.value = presets[index].name;
+        });
+        div.querySelector(`#preset-color-${index}`).addEventListener('change', event => {
+            presets[index].color = event.target.value;
+        });
+        div.querySelector(`#preset-prices-${index}`).addEventListener('change', event => {
+            const sanitized = sanitizePrices(event.target.value.split(',').map(value => value.trim()));
+            if (sanitized.length === 0) {
+                showToast("金額は正の整数でカンマ区切りにしてください");
+                event.target.value = presets[index].prices.join(',');
+                return;
+            }
+            presets[index].prices = sanitized;
+            event.target.value = sanitized.join(',');
+        });
+        div.querySelector('.preset-delete').addEventListener('click', () => {
+            if (presets.length <= 1) {
+                showToast("最後のプリセットは削除できません");
+                return;
+            }
+            presets.splice(index, 1);
+            document.getElementById('open-settings').click();
+        });
         list.appendChild(div);
     });
     
     document.getElementById('settings-modal').classList.remove('hidden');
 };
 
-document.getElementById('add-new-preset').onclick = () => { 
-    presets.push({ name: "新しいお店", color: "#666666", prices: [100, 200] }); 
-    document.getElementById('open-settings').click(); 
+document.getElementById('add-new-preset').onclick = () => {
+    presets.push({
+        id: `custom-${Date.now()}`,
+        name: "新しいお店",
+        color: "#666666",
+        prices: [100, 200]
+    });
+    document.getElementById('open-settings').click();
 };
 
 document.getElementById('close-settings').onclick = () => { 
@@ -651,6 +743,7 @@ document.getElementById('save-button').onclick = () => {
             date: dateStr, 
             shop: presets[currentPresetIndex].name, 
             total: currentTotalAmount,
+            presetId: presets[currentPresetIndex].id,
             presetIndex: currentPresetIndex,
             plateCounts: JSON.parse(JSON.stringify(plateCounts)),
             actionHistory: JSON.parse(JSON.stringify(actionHistory)),
@@ -692,7 +785,12 @@ document.getElementById('set-budget-button').onclick = () => {
     document.getElementById('close-action-menu').click();
     
     showPrompt("予算設定（円）", budget === Infinity ? "" : budget, (val) => {
-        budget = parseInt(val) || Infinity; 
+        const parsed = parseInt(val);
+        if (val !== "" && (!Number.isInteger(parsed) || parsed <= 0 || parsed > 10000000)) {
+            showToast("予算は1円以上1000万円以下で入力してください");
+            return;
+        }
+        budget = val === "" ? Infinity : parsed;
         updateAll(); 
         addLog(`予算を ${budget === Infinity ? "未設定" : budget + "円"} に設定しました。`); 
         showToast("予算を設定しました");
@@ -756,18 +854,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // 1. 深夜・サービス料
         if (chkLateNight.checked) {
-            const rate = parseFloat(rateLateNight.value) || 0;
+            const rate = Math.min(100, Math.max(0, parseFloat(rateLateNight.value) || 0));
             calcTotal += Math.floor(calcTotal * (rate / 100));
         }
 
         // 2. 外税計算
         if (chkTax.checked) {
-            const rate = parseFloat(rateTax.value) || 0;
+            const rate = Math.min(100, Math.max(0, parseFloat(rateTax.value) || 0));
             calcTotal += Math.floor(calcTotal * (rate / 100));
         }
         
         // 3. 割引クーポン
-        calcTotal -= (parseInt(chkDiscount.value) || 0);
+        calcTotal -= Math.min(10000000, Math.max(0, parseInt(chkDiscount.value) || 0));
         if (calcTotal < 0) calcTotal = 0; 
         
         chkFinalTotal.innerText = calcTotal.toLocaleString();
@@ -805,7 +903,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 割り勘人数のステッパー（＋）
     document.getElementById('split-plus').addEventListener('click', () => {
-        chkSplit.value++;
+        chkSplit.value = Math.min(999, (parseInt(chkSplit.value) || 1) + 1);
         calculateCheckout();
         triggerVibrate(20);
     });
@@ -917,17 +1015,28 @@ function saveTempSession() {
         return;
     }
     const tempSession = {
+        presetId: presets[currentPresetIndex]?.id,
         presetIndex: currentPresetIndex,
         plateCounts: plateCounts,
         actionHistory: actionHistory,
         budget: budget,
         total: currentTotalAmount
     };
-    localStorage.setItem('sushi_log_temp_session', JSON.stringify(tempSession));
+    try {
+        localStorage.setItem('sushi_log_temp_session', JSON.stringify(tempSession));
+    } catch (e) {
+        console.error("一時保存に失敗:", e);
+    }
 }
 
 function checkTempSession() {
-    const tempStr = localStorage.getItem('sushi_log_temp_session');
+    let tempStr = null;
+    try {
+        tempStr = localStorage.getItem('sushi_log_temp_session');
+    } catch (e) {
+        console.error("一時保存データの読み込みに失敗:", e);
+        return;
+    }
     const resumeBtn = document.getElementById('resume-temp-btn');
     if (tempStr) {
         resumeBtn.classList.remove('hidden');
@@ -938,6 +1047,9 @@ function checkTempSession() {
                 resumeSession(sessionData);
             } catch (e) {
                 console.error("一時保存データの読み込みエラー", e);
+                localStorage.removeItem('sushi_log_temp_session');
+                resumeBtn.classList.add('hidden');
+                showToast("一時保存データが壊れているため削除しました");
             }
         };
     } else {
@@ -947,9 +1059,18 @@ function checkTempSession() {
 
 function resumeSession(sessionData) {
     // データの復元
-    currentPresetIndex = sessionData.presetIndex;
-    plateCounts = sessionData.plateCounts || {};
-    actionHistory = sessionData.actionHistory || [];
+    currentPresetIndex = findPresetIndex(sessionData.presetId, sessionData.presetIndex);
+    plateCounts = {};
+    if (sessionData.plateCounts && typeof sessionData.plateCounts === 'object') {
+        for (const [price, count] of Object.entries(sessionData.plateCounts)) {
+            const safePrice = Number(price);
+            const safeCount = Number(count);
+            if (Number.isInteger(safePrice) && safePrice > 0 && Number.isInteger(safeCount) && safeCount > 0) {
+                plateCounts[safePrice] = safeCount;
+            }
+        }
+    }
+    actionHistory = Array.isArray(sessionData.actionHistory) ? sessionData.actionHistory : [];
     
     budget = (sessionData.budget === null || sessionData.budget === undefined) ? Infinity : sessionData.budget;
     
@@ -990,12 +1111,14 @@ document.getElementById('open-saved-sessions-btn').onclick = () => {
     listContainer.innerHTML = '';
     
     // 今回のアップデート以降に保存され、再開用データ(plateCounts)を持っているものだけを抽出
-    const resumableSessions = totalHistory.filter(item => item.plateCounts);
+    const resumableSessions = totalHistory
+        .map((item, historyIndex) => ({ item, historyIndex }))
+        .filter(entry => entry.item && entry.item.plateCounts);
     
     if (resumableSessions.length === 0) {
         listContainer.innerHTML = '<p class="text-center" style="color:var(--text-sub);">再開できるセッションはありません</p>';
     } else {
-        resumableSessions.forEach((session, idx) => {
+        resumableSessions.forEach(({ item: session, historyIndex }) => {
             const div = document.createElement('div');
             div.className = 'card';
             div.style.marginBottom = '10px';
@@ -1023,7 +1146,24 @@ document.getElementById('open-saved-sessions-btn').onclick = () => {
                 resumeSession(session);
             };
             
-            div.appendChild(btn);
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.className = 'btn-danger-small';
+            deleteBtn.style.marginLeft = '6px';
+            deleteBtn.innerText = '削除';
+            deleteBtn.setAttribute('aria-label', `${session.shop}の保存セッションを削除`);
+            deleteBtn.onclick = () => {
+                showConfirm("この保存セッションを削除しますか？", () => {
+                    totalHistory.splice(historyIndex, 1);
+                    saveData();
+                    document.getElementById('open-saved-sessions-btn').click();
+                });
+            };
+
+            const actions = document.createElement('div');
+            actions.appendChild(btn);
+            actions.appendChild(deleteBtn);
+            div.appendChild(actions);
             listContainer.appendChild(div);
         });
     }

@@ -2,18 +2,19 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f8f9fa">
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121212">    
     <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍣</text></svg>">
     
-    <!-- バージョン改変後修正忘れず -->
-    <title>Sushi Log v0.61</title>
-    
     <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- バージョン改変後修正忘れず -->
+    <title>Sushi Log v0.62</title>
+    
+    <script src="chart.umd.min.js"></script>
 
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
@@ -23,9 +24,9 @@
     <div id="title-screen" class="screen full-height title-screen-wrap">
         <div class="title-actions">
             <!-- このアプリについてボタン -->
-            <button id="title-about-button" class="btn-icon">i</button>
+            <button id="title-about-button" class="btn-icon" type="button" aria-label="このアプリについて">i</button>
             <!-- 使い方ガイドボタン -->
-            <button id="title-help-button" class="btn-icon">?</button>
+            <button id="title-help-button" class="btn-icon" type="button" aria-label="使い方ガイド">?</button>
         </div>
         <div class="hero">
             <h1>🍣 Sushi Log</h1>
@@ -57,13 +58,13 @@
     <div id="main-screen" class="screen hidden">
         <!-- ヘッダー -->
         <header id="app-bar" class="app-bar">
-            <button id="back-to-title" class="btn-icon">←</button>
+            <button id="back-to-title" class="btn-icon" type="button" aria-label="タイトルに戻る">←</button>
             <h2 id="current-shop-name">Sushi Log</h2>
             <div class="header-actions">
                 <!-- 使い方ガイドボタン -->
-                <button id="help-button" class="btn-icon">?</button>
+                <button id="help-button" class="btn-icon" type="button" aria-label="使い方ガイド">?</button>
                 <!-- メニューモーダルボタン -->
-                <button id="action-menu-button" class="btn-icon">︙</button>
+                <button id="action-menu-button" class="btn-icon" type="button" aria-label="メニューを開く">︙</button>
             </div>
         </header>
 
@@ -73,7 +74,7 @@
             <!-- 合計金額表示部 -->
             <section class="card summary-card">
                 <div class="price-main">
-                    <span id="total-display">0</span><small>円</small>
+                    <span id="total-display" aria-live="polite">0</span><small>円</small>
                 </div>
                 <div id="budget-display" class="budget-sub">予算: 未設定</div>
                 <div id="budget-guide" class="guide-box"></div>
@@ -90,7 +91,7 @@
                 <div class="card v-card">
                     <h3>内訳構成</h3>
                     <div class="chart-wrapper">
-                        <canvas id="price-chart"></canvas>
+                        <canvas id="price-chart" role="img" aria-label="お皿の金額別内訳"></canvas>
                         <div id="chart-center-text" class="chart-center">0枚</div>
                     </div>
                 </div>
@@ -129,7 +130,7 @@
                 <!-- クイック追加ボタン -->
                 <p>クイック追加ボタン</p>
                 <div id="quick-add-buttons" class="chip-group"></div>
-                <button onclick="undoLastAction()" class="btn-outline" style="width:100%; margin-bottom:10px;">↩️ 1つ取り消す</button>
+                <button id="undo-last-action" type="button" class="btn-outline" style="width:100%; margin-bottom:10px;">↩️ 1つ取り消す</button>
             </section>
 
             <!-- 詳細データ -->
@@ -316,7 +317,7 @@
             <p class="about-text">・また、本アプリは学内でのテスト運用が前提のため、一般の方への公開を想定しておりません。ご了承ください</p>
             <!-- バージョン改変後修正忘れず -->
             <p class="about-text">
-                v0.61の変更点：セッション保存機能の実装
+                v0.62の変更点：オフライン対応、保存データの安全性、アクセシビリティを改善
             </p>
             <p class="about-author">製作者：I.H.</p>
             <button id="close-about" class="btn-primary btn-block mt-20">閉じる</button>

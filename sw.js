@@ -1,12 +1,13 @@
 // ★重要：アプリを更新した時は、vXXの部分を修正する。
-const CACHE_NAME = 'sushi-log-v61'; 
+const CACHE_NAME = 'sushi-log-v62';
 
 const urlsToCache = [
     './',
     './index.html',
     './style.css',
     './script.js',
-    './manifest.json'
+    './manifest.json',
+    './chart.umd.min.js'
 ];
 
 // 1. インストール処理
