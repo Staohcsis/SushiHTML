@@ -1,5 +1,11 @@
 const updateHistory = [
     {
+        version: "v1.08",
+        changes: [
+            "稀に出たちっちゃなバグを対策"
+        ]
+    },
+    {
         version: "v1.07",
         changes: [
             "軽微な不具合の修正"
@@ -15,7 +21,6 @@ const updateHistory = [
         version: "v1.05",
         changes: [
             "更新履歴を専用JSへ分離",
-            "更新履歴を配列データから繰り返し表示",
             "アプリ概要から変更点本文を削除"
         ]
     },
@@ -33,11 +38,11 @@ const updateHistory = [
     },
     {
         version: "v1.01",
-        changes: ["多枚時のお皿タワーの高さ計算と表示を修正"]
+        changes: ["お皿タワーのちらつきを抑制"]
     },
     {
         version: "v1.00",
-        changes: ["お皿タワーのちらつきを抑制"]
+        changes: ["リリース"]
     },
     {
         version: "v0.91 ～ v0.99",
