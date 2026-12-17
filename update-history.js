@@ -1,5 +1,9 @@
 const updateHistory = [
     {
+        version: "v1.09",
+        changes: ["お皿タワーの表示を差分更新へ変更"]
+    },
+    {
         version: "v1.08",
         changes: [
             "稀に出たちっちゃなバグを対策"

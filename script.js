@@ -386,42 +386,72 @@ function updateTower() {
         + (completedDividerGaps * dividerGap)
         + plateHeight;
 
-    const stack = document.createElement('div');
-    stack.className = 'tower-stack';
+    let stack = towerContainer.querySelector('.tower-stack');
+    if (!stack) {
+        stack = document.createElement('div');
+        stack.className = 'tower-stack';
+        towerContainer.appendChild(stack);
+    }
+
+    const previousPlateCount = stack.querySelectorAll('.plate-visual').length;
     stack.style.height = `${Math.max(128, tallestPlateTop + topPadding)}px`;
 
+    let plateNodes = stack.querySelectorAll('.plate-visual');
+    while (plateNodes.length > totalPlates) {
+        plateNodes[plateNodes.length - 1].remove();
+        plateNodes = stack.querySelectorAll('.plate-visual');
+    }
+    while (plateNodes.length < totalPlates) {
+        const plate = document.createElement('img');
+        plate.src = 'image/dish.png';
+        plate.alt = '';
+        plate.draggable = false;
+        plate.className = 'plate-visual';
+        stack.appendChild(plate);
+        plateNodes = stack.querySelectorAll('.plate-visual');
+    }
+
+    plateNodes = stack.querySelectorAll('.plate-visual');
     let plateIndex = 0;
     for (const entry of plateEntries) {
         for (let countIndex = 0; countIndex < entry.count; countIndex++) {
-            const plate = document.createElement('img');
-            plate.src = 'image/dish.png';
-            plate.alt = '';
-            plate.draggable = false;
-            plate.className = 'plate-visual';
+            const plate = plateNodes[plateIndex];
+            if (!plate) break;
             const plateDividerGaps = Math.floor(plateIndex / 10);
             plate.style.bottom = `${bottomPadding + (plateIndex * plateStep) + (plateDividerGaps * dividerGap)}px`;
             plate.style.zIndex = String(plateIndex + 1);
             plate.style.opacity = Math.min(1.0, 0.4 + (entry.price / 1000));
 
-            if (platesAddedInLastAction > 0 && plateIndex >= totalPlates - platesAddedInLastAction) {
+            if (platesAddedInLastAction > 0
+                && previousPlateCount < totalPlates
+                && plateIndex >= previousPlateCount) {
                 plate.classList.add('drop-in');
             }
-            stack.appendChild(plate);
             plateIndex++;
         }
     }
 
-    stack.querySelectorAll('.tower-marker').forEach(marker => marker.remove());
-    for (let markerPlateIndex = 9; markerPlateIndex < totalPlates; markerPlateIndex += 10) {
+    const markerCount = Math.floor(totalPlates / 10);
+    let markers = stack.querySelectorAll('.tower-marker');
+    while (markers.length > markerCount) {
+        markers[markers.length - 1].remove();
+        markers = stack.querySelectorAll('.tower-marker');
+    }
+    while (markers.length < markerCount) {
         const marker = document.createElement('div');
         marker.className = 'tower-marker';
+        stack.appendChild(marker);
+        markers = stack.querySelectorAll('.tower-marker');
+    }
+
+    markers = stack.querySelectorAll('.tower-marker');
+    for (let markerIndex = 0; markerIndex < markerCount; markerIndex++) {
+        const markerPlateIndex = (markerIndex + 1) * 10 - 1;
+        const marker = markers[markerIndex];
         const completedDividerGaps = Math.floor(markerPlateIndex / 10);
         marker.style.bottom = `${bottomPadding + ((markerPlateIndex + 1) * plateStep) + (completedDividerGaps * dividerGap) - (plateStep / 2) + (plateStep * 2)}px`;
         marker.innerHTML = `<span>${markerPlateIndex + 1}</span>`;
-        stack.appendChild(marker);
     }
-
-    towerContainer.replaceChildren(stack);
 
     setTimeout(() => {
         if (towerContainer.scrollHeight > towerContainer.clientHeight) {
