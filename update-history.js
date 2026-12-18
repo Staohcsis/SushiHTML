@@ -1,7 +1,10 @@
 const updateHistory = [
     {
         version: "v1.09",
-        changes: ["お皿タワーの表示を差分更新へ変更"]
+        changes: [
+            "お皿タワーの表示を差分更新へ変更",
+            "お皿の削除とUndoの表示不具合を修正"
+        ]
     },
     {
         version: "v1.08",

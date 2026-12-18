@@ -21,6 +21,7 @@ let presets = [
 let currentPresetIndex = 0;       // 現在選ばれているお店の番号
 let currentSessionPrices = [];    // 現在のお店で有効な金額リスト
 let animationFrameId = null;
+let undoInProgress = false;
 
 // DOM要素のキャッシュ
 const priceSelect = document.getElementById('price-select');
@@ -637,20 +638,25 @@ function addLog(message) {
 }
 
 // お皿の削除アニメーション
-function removePlateWithAnimation(price, callback) {
+function removePlateWithAnimation(price, count, callback) {
+    if (typeof count === "function") {
+        callback = count;
+        count = 1;
+    }
+
+    count = Math.max(1, Number.isInteger(count) ? count : 1);
     const towerStack = document.querySelector('#sushi-tower .tower-stack');
     const visualPlates = towerStack ? towerStack.querySelectorAll('.plate-visual') : [];
-    let target = null;
-    
-    for (let i = 0; i < visualPlates.length; i++) {
-        if (visualPlates[i].classList.contains('plate-visual')) { 
-            target = visualPlates[i]; 
-            break; 
+    const targets = [];
+
+    for (let i = visualPlates.length - 1; i >= 0 && targets.length < count; i--) {
+        if (getPriceForPlateIndex(i) === price) {
+            targets.push(visualPlates[i]);
         }
     }
-    
-    if (target) {
-        target.classList.add('pop-out'); 
+
+    if (targets.length > 0) {
+        targets.forEach(target => target.classList.add('pop-out'));
         triggerVibrate(30);
         setTimeout(callback, 200); 
     } else { 
@@ -679,20 +685,30 @@ function applyPlateChange(price, count) {
 
 // 操作の取り消し（Undo）
 window.undoLastAction = function() {
-    if (actionHistory.length === 0) return;
+    if (undoInProgress || actionHistory.length === 0) return;
     
-    const last = actionHistory.pop(); 
-    if (plateCounts[last.price]) {
-        removePlateWithAnimation(last.price, () => {
-            plateCounts[last.price] -= last.count; 
+    undoInProgress = true;
+    const last = actionHistory.pop();
+
+    if (last.count > 0) {
+        removePlateWithAnimation(last.price, last.count, () => {
+            plateCounts[last.price] = (plateCounts[last.price] || 0) - last.count;
             if (plateCounts[last.price] <= 0) {
-                delete plateCounts[last.price]; 
+                delete plateCounts[last.price];
             }
-            platesAddedInLastAction = 0; 
+            platesAddedInLastAction = 0;
             addLog(`【取消】${last.price}円の操作を元に戻しました。`);
             updateAll();
+            undoInProgress = false;
         });
+        return;
     }
+
+    platesAddedInLastAction = Math.abs(last.count);
+    plateCounts[last.price] = (plateCounts[last.price] || 0) + Math.abs(last.count);
+    addLog(`【取消】${last.price}円の操作を元に戻しました。`);
+    updateAll();
+    undoInProgress = false;
 };
 
 function removeArbitraryPlateCount(price, availableCount) {
@@ -706,7 +722,7 @@ function removeArbitraryPlateCount(price, availableCount) {
                 return;
             }
 
-            removePlateWithAnimation(price, () => {
+            removePlateWithAnimation(price, count, () => {
                 applyPlateChange(price, -count);
             });
         }
